@@ -2,7 +2,8 @@ name: PR Notify
 
 on:
   schedule:
-    - cron: "*/10 0-11 * * 1-5"   # 평일 09:00~20:50 KST, 10분 간격
+    - cron: "*/20 1-9 * * 1-5"    # 평일 10:00~18:40 KST, 20분 간격
+    - cron: "0 10 * * 1-5"        # 평일 19:00 KST 마지막 실행
   workflow_dispatch:
     inputs:
       force_pr:
@@ -50,6 +51,7 @@ jobs:
           PR_AUTHOR: ${{ vars.PR_AUTHOR }}
           CLAUDE_MODEL: ${{ vars.CLAUDE_MODEL }}
           STATE_FILE: ${{ runner.temp }}/notified.json
+          LOOKBACK_MINUTES: "4320"   # 금 19:00 → 월 10:00 공백(63시간)까지 덮도록 72시간
           FORCE_PR: ${{ github.event.inputs.force_pr }}
           DRY_RUN: ${{ github.event.inputs.dry_run }}
         run: python scripts/pr_notify.py
