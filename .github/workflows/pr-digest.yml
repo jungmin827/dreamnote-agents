@@ -1,0 +1,44 @@
+name: PR Digest
+
+on:
+  schedule:
+    - cron: "0 0 * * 1-5"   # 평일 09:00 KST (UTC 00:00)
+  workflow_dispatch:
+    inputs:
+      hours:
+        description: "조회 범위(시간). 비우면 24, 월요일은 72"
+        required: false
+      dry_run:
+        description: "1이면 Claude/Slack 호출 없이 수집 결과만 확인"
+        required: false
+        default: "0"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-digest
+  cancel-in-progress: true
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run PR digest
+        env:
+          GH_TOKEN: ${{ secrets.ORG_READ_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL_ID: ${{ vars.SLACK_CHANNEL_ID }}
+          DIGEST_REPOS: ${{ vars.DIGEST_REPOS }}
+          CLAUDE_MODEL: ${{ vars.CLAUDE_MODEL }}
+          DIGEST_HOURS: ${{ github.event.inputs.hours }}
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: python scripts/pr_digest.py
