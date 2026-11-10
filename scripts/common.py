@@ -33,6 +33,8 @@ def call_claude(system, content, max_tokens):
         data = json.load(resp)
     usage = data.get("usage", {})
     print(f"[usage] input={usage.get('input_tokens')} output={usage.get('output_tokens')}", file=sys.stderr)
+    if data.get("stop_reason") == "max_tokens":
+        print(f"[warn] max_tokens({max_tokens})에 걸려 응답이 잘림", file=sys.stderr)
     return "".join(b.get("text", "") for b in data["content"] if b.get("type") == "text").strip()
 
 

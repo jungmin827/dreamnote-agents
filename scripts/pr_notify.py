@@ -162,7 +162,7 @@ def compose(repo, number, reviewers, user_map, max_diff, dry_run):
     if not reviewers:
         reviewers = [r for r in (reviewer_name(n) for n in pr.get("reviewRequests") or []) if r]
     context = build_context(repo, pr, max_diff)
-    summary = "(DRY RUN: Claude 호출 생략)" if dry_run else call_claude(SYSTEM_PROMPT, context, 1500)
+    summary = "(DRY RUN: Claude 호출 생략)" if dry_run else call_claude(SYSTEM_PROMPT, context, 3000)
 
     author = (pr.get("author") or {}).get("login", "?")
     header = (
