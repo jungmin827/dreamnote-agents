@@ -1,8 +1,9 @@
 name: PR Digest
 
 on:
-  schedule:
-    - cron: "0 0 * * 1-5"   # 평일 09:00 KST (UTC 00:00)
+  # 스케줄은 PR Notify로 대체해 꺼 둠. 다시 쓰려면 아래 주석 해제
+  # schedule:
+  #   - cron: "0 0 * * 1-5"   # 평일 09:00 KST (UTC 00:00)
   workflow_dispatch:
     inputs:
       hours:

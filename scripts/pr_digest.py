@@ -15,9 +15,9 @@
 import datetime as dt
 import json
 import os
-import subprocess
 import sys
-import urllib.request
+
+from common import call_claude, gh, post_slack, write_summary
 
 KST = dt.timezone(dt.timedelta(hours=9))
 
@@ -33,13 +33,6 @@ Slack mrkdwn 형식의 한국어 메시지 하나를 작성한다.
 - 마지막에 *오늘 먼저 볼 PR* 최대 3개와 이유
 - 추측은 하지 말고 주어진 정보로만 쓴다. 전체 2,500자 이내.
 """
-
-
-def gh(args):
-    result = subprocess.run(["gh", *args], capture_output=True, text=True)
-    if result.returncode != 0:
-        raise RuntimeError(f"gh {' '.join(args)} 실패: {result.stderr.strip()}")
-    return result.stdout
 
 
 def window_hours():
@@ -87,54 +80,6 @@ def collect(repos, since_iso, max_diff):
     return total, "\n\n".join(sections)
 
 
-def call_claude(context, period):
-    body = {
-        "model": os.environ.get("CLAUDE_MODEL") or "claude-sonnet-5-5",
-        "max_tokens": 2500,
-        "system": SYSTEM_PROMPT,
-        "messages": [{"role": "user", "content": f"기간: {period}\n\n{context}"}],
-    }
-    req = urllib.request.Request(
-        "https://api.anthropic.com/v1/messages",
-        data=json.dumps(body).encode(),
-        headers={
-            "x-api-key": os.environ["ANTHROPIC_API_KEY"],
-            "anthropic-version": "2023-06-01",
-            "content-type": "application/json",
-        },
-    )
-    with urllib.request.urlopen(req, timeout=120) as resp:
-        data = json.load(resp)
-    usage = data.get("usage", {})
-    print(f"[usage] input={usage.get('input_tokens')} output={usage.get('output_tokens')}", file=sys.stderr)
-    return "".join(b.get("text", "") for b in data["content"] if b.get("type") == "text").strip()
-
-
-def post_slack(text):
-    token, channel = os.environ.get("SLACK_BOT_TOKEN"), os.environ.get("SLACK_CHANNEL_ID")
-    if not token or not channel:
-        print("[slack] 토큰/채널이 없어 게시를 건너뜀", file=sys.stderr)
-        return
-    req = urllib.request.Request(
-        "https://slack.com/api/chat.postMessage",
-        data=json.dumps({"channel": channel, "text": text, "username": "PR 다이제스트",
-                         "icon_emoji": ":mag:", "unfurl_links": False}).encode(),
-        headers={"Authorization": f"Bearer {token}",
-                 "Content-Type": "application/json; charset=utf-8"},
-    )
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        result = json.load(resp)
-    if not result.get("ok"):
-        raise RuntimeError(f"Slack 게시 실패: {result.get('error')}")
-    print("[slack] 게시 완료", file=sys.stderr)
-
-
-def write_summary(text):
-    path = os.environ.get("GITHUB_STEP_SUMMARY")
-    if path:
-        with open(path, "a", encoding="utf-8") as f:
-            f.write(text + "\n")
-
 
 def main():
     repos = os.environ.get("DIGEST_REPOS", "").split()
@@ -159,11 +104,11 @@ def main():
     if total == 0:
         message = f"*PR 다이제스트* ({period})\n업데이트된 PR이 없습니다."
     else:
-        message = call_claude(context, period)
+        message = call_claude(SYSTEM_PROMPT, f"기간: {period}\n\n{context}", 2500)
 
     print(message)
     write_summary(message)
-    post_slack(message)
+    post_slack(message, "PR 다이제스트", ":mag:")
 
 
 if __name__ == "__main__":

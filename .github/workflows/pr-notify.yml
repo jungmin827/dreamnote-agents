@@ -1,0 +1,73 @@
+name: PR Notify
+
+on:
+  schedule:
+    - cron: "*/10 0-11 * * 1-5"   # 평일 09:00~20:50 KST, 10분 간격
+  workflow_dispatch:
+    inputs:
+      force_pr:
+        description: "owner/repo#번호. 지정하면 이 PR만 바로 요약해 게시 (알림 기록 안 함)"
+        required: false
+      dry_run:
+        description: "1이면 Claude/Slack 호출 없이 감지 결과만 확인"
+        required: false
+        default: "0"
+
+permissions:
+  contents: write   # 알림 기록을 notify-state 브랜치에 저장
+
+concurrency:
+  group: pr-notify
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Load state
+        run: |
+          if git fetch --depth=1 origin notify-state 2>/dev/null; then
+            git show FETCH_HEAD:notified.json > "$RUNNER_TEMP/notified.json"
+          else
+            echo '{}' > "$RUNNER_TEMP/notified.json"
+          fi
+
+      - name: Run PR notify
+        env:
+          GH_TOKEN: ${{ secrets.ORG_READ_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL_ID: ${{ vars.SLACK_CHANNEL_ID }}
+          SLACK_USER_MAP: ${{ vars.SLACK_USER_MAP }}
+          WATCH_REPOS: ${{ vars.WATCH_REPOS }}
+          PR_AUTHOR: ${{ vars.PR_AUTHOR }}
+          CLAUDE_MODEL: ${{ vars.CLAUDE_MODEL }}
+          STATE_FILE: ${{ runner.temp }}/notified.json
+          FORCE_PR: ${{ github.event.inputs.force_pr }}
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: python scripts/pr_notify.py
+
+      - name: Save state
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin notify-state >/dev/null; then
+            git fetch --depth=1 origin notify-state
+            git worktree add "$RUNNER_TEMP/state" FETCH_HEAD
+          else
+            git worktree add --orphan -b notify-state "$RUNNER_TEMP/state"
+          fi
+          cp "$RUNNER_TEMP/notified.json" "$RUNNER_TEMP/state/notified.json"
+          cd "$RUNNER_TEMP/state"
+          git add notified.json
+          git diff --cached --quiet && exit 0
+          git commit -m "chore: PR 알림 기록 갱신"
+          git push origin HEAD:notify-state
