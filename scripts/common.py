@@ -3,6 +3,7 @@ import json
 import os
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 
 
@@ -13,29 +14,41 @@ def gh(args):
     return result.stdout
 
 
-def call_claude(system, content, max_tokens):
+def call_claude(system, content, max_tokens, schema=None):
+    """schema(JSON Schema)를 주면 구조화 출력으로 받아 dict로 돌려준다."""
     body = {
         "model": os.environ.get("CLAUDE_MODEL") or "claude-sonnet-5-5",
         "max_tokens": max_tokens,
         "system": system,
         "messages": [{"role": "user", "content": content}],
+        "fallbacks": "default",  # 안전 분류기가 거절하면 서버가 다른 모델로 다시 시도
     }
+    if schema:
+        body["output_config"] = {"format": {"type": "json_schema", "schema": schema}}
     req = urllib.request.Request(
         "https://api.anthropic.com/v1/messages",
         data=json.dumps(body).encode(),
         headers={
             "x-api-key": os.environ["ANTHROPIC_API_KEY"],
             "anthropic-version": "2023-06-01",
+            "anthropic-beta": "server-side-fallback-2026-07-01",
             "content-type": "application/json",
         },
     )
-    with urllib.request.urlopen(req, timeout=120) as resp:
-        data = json.load(resp)
+    try:
+        with urllib.request.urlopen(req, timeout=180) as resp:
+            data = json.load(resp)
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"Claude API {e.code}: {e.read().decode(errors='replace')[:500]}") from e
     usage = data.get("usage", {})
-    print(f"[usage] input={usage.get('input_tokens')} output={usage.get('output_tokens')}", file=sys.stderr)
+    print(f"[usage] model={data.get('model')} input={usage.get('input_tokens')} "
+          f"output={usage.get('output_tokens')}", file=sys.stderr)
+    if data.get("stop_reason") == "refusal":
+        raise RuntimeError(f"Claude가 요청을 거절함: {data.get('stop_details')}")
     if data.get("stop_reason") == "max_tokens":
         print(f"[warn] max_tokens({max_tokens})에 걸려 응답이 잘림", file=sys.stderr)
-    return "".join(b.get("text", "") for b in data["content"] if b.get("type") == "text").strip()
+    text = "".join(b.get("text", "") for b in data["content"] if b.get("type") == "text").strip()
+    return json.loads(text) if schema else text
 
 
 def slack_configured():
