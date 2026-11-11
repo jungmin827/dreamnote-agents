@@ -1,4 +1,90 @@
 {
+  "TrueValuekr/DreamClassDemo#28@8a1c971b01c35f5050b4e6c3258d2cc163d48811": {
+    "at": "2026-11-11T06:18:34Z",
+    "confidence": 6,
+    "diff_truncated": false,
+    "files": 9,
+    "forced": true,
+    "lines": 295,
+    "model_tier": "medium",
+    "number": 28,
+    "reasons": [
+      "AI 프롬프트·모델 호출",
+      "3개 LLM 프롬프트 동작 변경"
+    ],
+    "repo": "TrueValuekr/DreamClassDemo",
+    "rule_hits": [
+      [
+        "medium",
+        "AI 프롬프트·모델 호출"
+      ]
+    ],
+    "sha": "8a1c971b01c35f5050b4e6c3258d2cc163d48811",
+    "signals": [
+      {
+        "category": "동작 변경·안전",
+        "change": "위기·배경 지식 지시를 대형 모델에만 적용",
+        "signal": "risk"
+      },
+      {
+        "category": "동작 변경",
+        "change": "정치 지시 제거, 정치 관련 내용을 [막음] 목록으로 이동",
+        "signal": "risk"
+      },
+      {
+        "category": "구조 변경",
+        "change": "프롬프트 순서 재배치, 그림 지시를 설명 없는 카드에만 적용",
+        "signal": "risk"
+      },
+      {
+        "category": "정적 리소스",
+        "change": "응원 예시 문장 재작성 및 시점별 예시 추가",
+        "signal": "safe"
+      },
+      {
+        "category": "로직 변경",
+        "change": "pickExamples가 요청 시점의 예시를 먼저 선택",
+        "signal": "risk"
+      },
+      {
+        "category": "로직 변경",
+        "change": "momentOfSituation 추가, 상황 문장 변경과 문자열 매칭 결합",
+        "signal": "risk"
+      },
+      {
+        "category": "설정 변경",
+        "change": "응원 길이 상한 40→50자, 절단 기준 60→70자",
+        "signal": "risk"
+      },
+      {
+        "category": "동작 변경",
+        "change": "한 줄 정리 verdict 판정 기준 변경",
+        "signal": "risk"
+      },
+      {
+        "category": "데이터 흐름 변경",
+        "change": "반 요약 keyConcept를 good·partial 기반으로 제한",
+        "signal": "risk"
+      },
+      {
+        "category": "보안",
+        "change": "학생 문장 속 지시 무시 문구 추가",
+        "signal": "risk"
+      },
+      {
+        "category": "문구 수정",
+        "change": "프롬프트에서 학교급 문구 제거",
+        "signal": "safe"
+      },
+      {
+        "category": "테스트",
+        "change": "프롬프트·예시·상황 문장 테스트 추가 및 수정",
+        "signal": "safe"
+      }
+    ],
+    "tier": "medium",
+    "title": "feat: 꿈아바타·응원·한 줄 정리 프롬프트를 다시 정리한다"
+  },
   "TrueValuekr/OnPremiseOSServer#42@8f70905235905951cfb96832635809648d42cb95": {
     "at": "2026-11-11T06:16:35Z",
     "confidence": 6,
