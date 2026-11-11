@@ -38,6 +38,8 @@ PR 이벤트는 그 PR이 있는 레포의 워크플로에만 전달되므로, �
 | Secret | `ANTHROPIC_API_KEY` | 개인 Anthropic API 키 |
 | Secret | `ORG_READ_TOKEN` | TrueValuekr 대상 fine-grained 토큰 (Pull requests/Contents: Read) |
 | Secret | `SLACK_BOT_TOKEN` | Slack 앱 승인 후 `xoxb-...` (`chat:write`) |
+| Secret | `NOTION_TOKEN` | 노션 내부 연동 토큰 (`ntn_...`). 일감 DB에 연결돼 있어야 함 |
+| Variable | `NOTION_TASK_DB` | 보고를 쓸 수 있는 일감 DB ID (그 외 페이지에는 쓰지 않음) |
 | Variable | `WATCH_REPOS` | 감시할 레포 (공백 구분) |
 | Variable | `PR_AUTHOR` | 감시할 PR 작성자 GitHub 아이디 |
 | Variable | `SLACK_CHANNEL_ID` | `C0...` (봇을 채널에 초대해 둘 것) |
