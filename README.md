@@ -23,6 +23,9 @@ PR 이벤트는 그 PR이 있는 레포의 워크플로에만 전달되므로, �
   워크플로에서 4320분(72시간)으로 지정해 금 19시 → 월 10시 공백도 덮는다 (스크립트 기본값은 120분).
   지정 후 취소된 요청은 무시하고, 재요청은 새 알림으로 처리한다.
 - 중복 방지: 알린 요청은 `notify-state` 브랜치의 `notified.json`에 기록 (14일 보관).
+- 머지 알림: 알림 메시지 위치를 `threads.json`에 남겨 두고, 매 실행마다 그 PR이 닫혔는지 확인해
+  처음 알림 스레드에 `PR_AUTHOR`를 멘션하는 답글을 단다. 30일 넘게 열려 있는 PR은 감시를 멈춘다.
+  수동 실행(`force_pr`) 알림은 기록하지 않으므로 대상이 아니다.
 - 요약: `gh`로 PR 정보·파일 목록·diff(최대 12,000자)를 모아 Claude API를 PR당 **한 번** 호출한다.
   에이전트에게 도구 권한을 주지 않으므로 비용·위험이 작다.
 - 조회 권한이 없는 레포는 0건으로 넘기지 않고 실행을 실패로 표시한다.
@@ -37,7 +40,7 @@ PR 이벤트는 그 PR이 있는 레포의 워크플로에만 전달되므로, �
 | Variable | `WATCH_REPOS` | 감시할 레포 (공백 구분) |
 | Variable | `PR_AUTHOR` | 감시할 PR 작성자 GitHub 아이디 |
 | Variable | `SLACK_CHANNEL_ID` | `C0...` (봇을 채널에 초대해 둘 것) |
-| Variable | `SLACK_USER_MAP` | `{"리뷰어github아이디": "U0..."}` 없으면 `@아이디` 텍스트로 표시 |
+| Variable | `SLACK_USER_MAP` | `{"github아이디": "U0..."}` 리뷰어와 `PR_AUTHOR` 모두. 없으면 `@아이디` 텍스트로 표시 |
 | Variable | `CLAUDE_MODEL` | 선택. 기본 `claude-sonnet-5-5` |
 | Variable | `DIGEST_REPOS` | PR Digest용 레포 목록 |
 

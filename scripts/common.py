@@ -55,15 +55,19 @@ def slack_configured():
     return bool(os.environ.get("SLACK_BOT_TOKEN") and os.environ.get("SLACK_CHANNEL_ID"))
 
 
-def post_slack(text, username, icon_emoji):
-    """게시했으면 True, 토큰/채널이 없어 건너뛰었으면 False."""
+def post_slack(text, username, icon_emoji, channel=None, thread_ts=None):
+    """게시했으면 Slack 응답(channel, ts 포함), 토큰/채널이 없어 건너뛰었으면 None.
+    thread_ts를 주면 그 메시지의 스레드 답글로 게시한다."""
     if not slack_configured():
         print("[slack] 토큰/채널이 없어 게시를 건너뜀", file=sys.stderr)
-        return False
+        return None
+    payload = {"channel": channel or os.environ["SLACK_CHANNEL_ID"], "text": text, "username": username,
+               "icon_emoji": icon_emoji, "unfurl_links": False}
+    if thread_ts:
+        payload["thread_ts"] = thread_ts
     req = urllib.request.Request(
         "https://slack.com/api/chat.postMessage",
-        data=json.dumps({"channel": os.environ["SLACK_CHANNEL_ID"], "text": text, "username": username,
-                         "icon_emoji": icon_emoji, "unfurl_links": False}).encode(),
+        data=json.dumps(payload).encode(),
         headers={"Authorization": f"Bearer {os.environ['SLACK_BOT_TOKEN']}",
                  "Content-Type": "application/json; charset=utf-8"},
     )
@@ -72,7 +76,7 @@ def post_slack(text, username, icon_emoji):
     if not result.get("ok"):
         raise RuntimeError(f"Slack 게시 실패: {result.get('error')}")
     print("[slack] 게시 완료", file=sys.stderr)
-    return True
+    return result
 
 
 def write_summary(text):

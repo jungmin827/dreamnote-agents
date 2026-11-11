@@ -36,10 +36,13 @@ jobs:
         run: |
           echo '{}' > "$RUNNER_TEMP/notified.json"
           echo '{}' > "$RUNNER_TEMP/risk_log.json"
+          echo '{}' > "$RUNNER_TEMP/threads.json"
           if git fetch --depth=1 origin notify-state 2>/dev/null; then
             git show FETCH_HEAD:notified.json > "$RUNNER_TEMP/notified.json"
             git show FETCH_HEAD:risk_log.json > "$RUNNER_TEMP/risk_log.json" 2>/dev/null \
               || echo '{}' > "$RUNNER_TEMP/risk_log.json"
+            git show FETCH_HEAD:threads.json > "$RUNNER_TEMP/threads.json" 2>/dev/null \
+              || echo '{}' > "$RUNNER_TEMP/threads.json"
           fi
 
       - name: Run PR notify
@@ -54,6 +57,7 @@ jobs:
           CLAUDE_MODEL: ${{ vars.CLAUDE_MODEL }}
           STATE_FILE: ${{ runner.temp }}/notified.json
           RISK_LOG: ${{ runner.temp }}/risk_log.json
+          THREAD_FILE: ${{ runner.temp }}/threads.json
           LOOKBACK_MINUTES: "4320"   # 금 19:00 → 월 10:00 공백(63시간)까지 덮도록 72시간
           FORCE_PR: ${{ github.event.inputs.force_pr }}
           DRY_RUN: ${{ github.event.inputs.dry_run }}
@@ -70,9 +74,10 @@ jobs:
           else
             git worktree add --orphan -b notify-state "$RUNNER_TEMP/state"
           fi
-          cp "$RUNNER_TEMP/notified.json" "$RUNNER_TEMP/risk_log.json" "$RUNNER_TEMP/state/"
+          cp "$RUNNER_TEMP/notified.json" "$RUNNER_TEMP/risk_log.json" "$RUNNER_TEMP/threads.json" \
+            "$RUNNER_TEMP/state/"
           cd "$RUNNER_TEMP/state"
-          git add notified.json risk_log.json
+          git add notified.json risk_log.json threads.json
           git diff --cached --quiet && exit 0
           git commit -m "chore: PR 알림·위험도 기록 갱신"
           git push origin HEAD:notify-state

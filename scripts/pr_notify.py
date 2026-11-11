@@ -3,6 +3,7 @@
 
 Actions 스케줄(평일 20분 간격)로 실행되어 LOOKBACK_MINUTES 안에 생긴 리뷰 요청만 처리하고,
 이미 알린 요청은 STATE_FILE에 기록해 중복 게시를 막는다.
+알림 메시지 위치는 THREAD_FILE에 남겨 두고, 그 PR이 머지·종료되면 같은 스레드에 작성자를 멘션해 알린다.
 위험도는 섀도 모드로만 판정한다: 메시지에 표시하고 RISK_LOG에 기록할 뿐 승인·병합은 하지 않는다.
 
 환경 변수
@@ -13,11 +14,12 @@ Actions 스케줄(평일 20분 간격)로 실행되어 LOOKBACK_MINUTES 안에 �
   CLAUDE_MODEL      기본 claude-sonnet-5-5
   SLACK_BOT_TOKEN   Slack 봇 토큰
   SLACK_CHANNEL_ID  Slack 채널 ID (C0...)
-  SLACK_USER_MAP    리뷰어 멘션용 JSON. {"github아이디": "U0..."}. 없으면 @github아이디 텍스트로 표시
+  SLACK_USER_MAP    리뷰어·작성자 멘션용 JSON. {"github아이디": "U0..."}. 없으면 @github아이디 텍스트로 표시
   LOOKBACK_MINUTES  이보다 오래된 리뷰 요청은 무시. 기본 120
   MAX_DIFF_CHARS    diff 최대 글자 수. 기본 60000
   STATE_FILE        알림 기록 파일. 기본 notified.json
   RISK_LOG          위험도 판정 기록 파일. 기본 risk_log.json (나중에 실제 리뷰 결과와 비교용)
+  THREAD_FILE       머지 알림용 PR별 알림 메시지 위치 파일. 기본 threads.json
   FORCE_PR          "owner/repo#번호". 지정하면 이 PR만 바로 요약해 게시 (알림 기록은 안 하고 판정만 기록)
   DRY_RUN           1이면 Claude/Slack 호출과 기록 없이 감지 결과만 출력
 """
@@ -112,8 +114,10 @@ query($owner: String!, $name: String!) {
 
 PR_FIELDS = ("number,title,url,body,isDraft,additions,deletions,changedFiles,"
              "headRefName,headRefOid,baseRefName,author,files,reviewRequests")
+CLOSED_FIELDS = "state,mergedBy,headRefName,baseRefName"
 STATE_KEEP_DAYS = 14
 RISK_KEEP_DAYS = 90
+THREAD_KEEP_DAYS = 30  # 이보다 오래 열려 있는 PR은 머지 감시를 멈춘다
 
 
 def parse_time(value):
@@ -150,6 +154,13 @@ def record_risk(path, record):
     log[f"{record['repo']}#{record['number']}@{record['sha']}"] = record
     cutoff = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=RISK_KEEP_DAYS)
     kept = {k: v for k, v in log.items() if parse_time(v["at"]) >= cutoff}
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(kept, f, ensure_ascii=False, indent=2, sort_keys=True)
+
+
+def save_threads(path, threads):
+    cutoff = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=THREAD_KEEP_DAYS)
+    kept = {k: v for k, v in threads.items() if parse_time(v["at"]) >= cutoff}
     with open(path, "w", encoding="utf-8") as f:
         json.dump(kept, f, ensure_ascii=False, indent=2, sort_keys=True)
 
@@ -272,6 +283,33 @@ def compose(repo, number, reviewers, user_map, max_diff, dry_run):
     return f"{risk_line}\n{header}\n\n{summary}", context, record
 
 
+def announce_closed(threads, author, user_map, dry_run):
+    """알림을 보낸 PR이 머지·종료됐으면 그 스레드에 작성자를 멘션해 알리고 감시 목록에서 뺀다.
+    (보고 줄 목록, 오류 목록)을 돌려준다."""
+    reports, errors = [], []
+    for key, thread in list(threads.items()):
+        repo, _, number = key.partition("#")
+        try:
+            pr = json.loads(gh(["pr", "view", number, "--repo", repo, "--json", CLOSED_FIELDS]))
+            if pr["state"] == "OPEN":
+                continue
+            if pr["state"] == "MERGED":
+                merger = (pr.get("mergedBy") or {}).get("login") or "누군가"
+                text = (f"{mention(author, user_map)} {merger}님이 머지했어요 ✅ "
+                        f"`{pr['headRefName']}` → `{pr['baseRefName']}`")
+            else:
+                text = f"{mention(author, user_map)} PR이 머지 없이 닫혔어요"
+            reports.append(f"- {key} → {text}")
+            if dry_run:
+                continue
+            if post_slack(text, "PR 머지 알림", ":white_check_mark:",
+                          channel=thread["channel"], thread_ts=thread["ts"]):
+                del threads[key]
+        except Exception as e:  # 한 PR이 실패해도 나머지는 계속 확인
+            errors.append(f"{key} 머지 확인 실패: {e}")
+    return reports, errors
+
+
 def run_force(target, user_map, max_diff, dry_run, risk_path):
     repo, _, number = target.partition("#")
     message, context, record = compose(repo, int(number), [], user_map, max_diff, dry_run)
@@ -305,6 +343,8 @@ def main():
     now = dt.datetime.now(dt.timezone.utc)
     state_path = os.environ.get("STATE_FILE") or "notified.json"
     state = load_state(state_path)
+    thread_path = os.environ.get("THREAD_FILE") or "threads.json"
+    threads = load_state(thread_path)
 
     pending, errors = find_pending(repos, author, state, now - dt.timedelta(minutes=lookback))
     report = "\n".join(f"- {repo}#{n} → {', '.join(r)}" for repo, n, r, _ in pending) or "- 없음"
@@ -321,12 +361,25 @@ def main():
             try:
                 message, _, record = compose(repo, number, reviewers, user_map, max_diff, dry_run=False)
                 write_summary(message + "\n\n---")
-                if post_slack(message, "PR 리뷰 요청", ":eyes:"):
+                posted = post_slack(message, "PR 리뷰 요청", ":eyes:")
+                if posted:
                     state.update({k: record["at"] for k in keys})
                     save_state(state_path, state)
                     record_risk(risk_path, {**record, "reviewers": reviewers})
+                    # 재요청 알림이 또 올라가도 머지 소식은 처음 알림 스레드에 단다
+                    threads.setdefault(f"{repo}#{number}", {"channel": posted["channel"], "ts": posted["ts"],
+                                                            "at": record["at"]})
+                    save_threads(thread_path, threads)
             except Exception as e:  # 한 PR이 실패해도 나머지는 계속 처리
                 errors.append(f"{repo}#{number} 알림 실패: {e}")
+
+    closed, closed_errors = announce_closed(threads, author, user_map, dry_run)
+    errors += closed_errors
+    if closed:
+        print("[closed] 머지·종료 감지\n" + "\n".join(closed), file=sys.stderr)
+        write_summary(f"### {'DRY RUN: ' if dry_run else ''}머지·종료 알림\n\n" + "\n".join(closed))
+    if not dry_run:
+        save_threads(thread_path, threads)
 
     if errors:
         for error in errors:
