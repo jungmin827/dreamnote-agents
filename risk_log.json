@@ -1,0 +1,83 @@
+{
+  "TrueValuekr/OnPremiseOSServer#42@8f70905235905951cfb96832635809648d42cb95": {
+    "at": "2026-11-11T06:16:35Z",
+    "confidence": 6,
+    "diff_truncated": true,
+    "files": 26,
+    "forced": true,
+    "lines": 1243,
+    "model_tier": "medium",
+    "number": 42,
+    "reasons": [
+      "DB 스키마 변경",
+      "JPA 엔티티(DB 컬럼) 변경",
+      "실행 설정",
+      "대규모 변경(1243줄·파일 26개)",
+      "기능 추가+컷오프 즉시 적용"
+    ],
+    "repo": "TrueValuekr/OnPremiseOSServer",
+    "rule_hits": [
+      [
+        "medium",
+        "실행 설정"
+      ],
+      [
+        "high",
+        "DB 스키마 변경"
+      ],
+      [
+        "high",
+        "JPA 엔티티(DB 컬럼) 변경"
+      ],
+      [
+        "medium",
+        "대규모 변경(1243줄·파일 26개)"
+      ]
+    ],
+    "sha": "8f70905235905951cfb96832635809648d42cb95",
+    "signals": [
+      {
+        "category": "설정 변경·동작 변경",
+        "change": "RAG 관련성 컷오프 0.5 → 0.4 (설정·코드 기본값)",
+        "signal": "risk"
+      },
+      {
+        "category": "DB 스키마 변경",
+        "change": "tool_generation.body_content 컬럼 추가 및 생성 시 저장",
+        "signal": "risk"
+      },
+      {
+        "category": "데이터 흐름 변경",
+        "change": "재색인 입력을 body_content 우선으로 변경(enrichmentSource)",
+        "signal": "risk"
+      },
+      {
+        "category": "동작·구조 변경",
+        "change": "RagSearch.retrieve 신설로 질의 벡터 반환, ContextResolver 흐름 변경",
+        "signal": "risk"
+      },
+      {
+        "category": "성능·개인정보",
+        "change": "HYBRID 모드의 발췌 선택기와 조각 임베딩 메모리 캐시 추가",
+        "signal": "risk"
+      },
+      {
+        "category": "프롬프트 주입 동작 변경",
+        "change": "InjectionAdapter의 [참고 문서] 블록에 발췌 주입 형식 추가",
+        "signal": "risk"
+      },
+      {
+        "category": "신규 순수 클래스",
+        "change": "DocumentChunker·ChunkingOptions 등 청커 클래스 추가",
+        "signal": "safe"
+      },
+      {
+        "category": "테스트 추가",
+        "change": "청커·발췌·주입·재색인·검색 단위 테스트 추가",
+        "signal": "safe"
+      }
+    ],
+    "tier": "high",
+    "title": "feat(rag): 본문 기준 재색인 + 청커 + HYBRID 주입(기본 SUMMARY) + 컷오프 0.4"
+  }
+}
