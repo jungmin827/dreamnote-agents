@@ -14,7 +14,7 @@ Actions 스케줄(10분 간격)로 실행되어 LOOKBACK_MINUTES 안에 생긴 �
   SLACK_CHANNEL_ID  Slack 채널 ID (C0...)
   SLACK_USER_MAP    리뷰어 멘션용 JSON. {"github아이디": "U0..."}. 없으면 @github아이디 텍스트로 표시
   LOOKBACK_MINUTES  이보다 오래된 리뷰 요청은 무시. 기본 120
-  MAX_DIFF_CHARS    diff 최대 글자 수. 기본 12000
+  MAX_DIFF_CHARS    diff 최대 글자 수. 기본 60000
   STATE_FILE        알림 기록 파일. 기본 notified.json
   FORCE_PR          "owner/repo#번호". 지정하면 이 PR만 바로 요약해 게시 (기록하지 않음)
   DRY_RUN           1이면 Claude/Slack 호출과 기록 없이 감지 결과만 출력
@@ -174,9 +174,8 @@ def compose(repo, number, reviewers, user_map, max_diff, dry_run):
 
     header = (
         f"{' '.join(mention(r, user_map) for r in reviewers) or '(지정된 리뷰어 없음)'} 리뷰 요청 👀 "
-        f"*<{pr['url']}|{slack_escape(pr['title'])}>*\n"
-        f"{repo.split('/')[-1]}#{number} · +{pr['additions']} −{pr['deletions']} · 파일 {pr['changedFiles']}개"
-        f"{' · 드래프트' if pr.get('isDraft') else ''}"
+        f"*<{pr['url']}|{slack_escape(pr['title'])}>*"
+        f"{' (드래프트)' if pr.get('isDraft') else ''}"
     )
     return f"{header}\n\n{summary}", context
 
@@ -195,7 +194,7 @@ def run_force(target, user_map, max_diff, dry_run):
 
 def main():
     user_map = json.loads(os.environ.get("SLACK_USER_MAP") or "{}")
-    max_diff = int(os.environ.get("MAX_DIFF_CHARS") or 12000)
+    max_diff = int(os.environ.get("MAX_DIFF_CHARS") or 60000)
     dry_run = os.environ.get("DRY_RUN") == "1"
 
     force = (os.environ.get("FORCE_PR") or "").strip()
