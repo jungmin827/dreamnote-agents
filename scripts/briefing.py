@@ -64,6 +64,19 @@ def load_secrets():
             os.environ[name] = result.stdout.strip()
 
 
+def wait_for_network(limit=180):
+    """잠자기에서 깨어난 직후엔 네트워크가 늦게 붙으므로, Slack에 닿을 때까지 최대 limit초 기다린다."""
+    deadline = time.monotonic() + limit
+    while True:
+        try:
+            urllib.request.urlopen("https://slack.com/api/api.test", timeout=10).close()
+            return
+        except OSError:
+            if time.monotonic() > deadline:
+                raise RuntimeError(f"{limit}초 동안 네트워크에 연결되지 않아 중단")
+            time.sleep(10)
+
+
 def run_agenda(name, day):
     """(모듈, 메시지 목록, 오류)를 돌려준다. 실패해도 다른 아젠다는 계속 돈다."""
     module = importlib.import_module(f"agendas.{name}")
@@ -127,6 +140,7 @@ def main():
     if unknown:
         sys.exit(f"없는 아젠다: {', '.join(unknown)} (가능: {', '.join(AGENDAS)})")
 
+    wait_for_network()
     user = os.environ.get("BRIEFING_SLACK_USER") or "U0ACBQY56HY"
     os.environ.setdefault("SLACK_CHANNEL_ID", user)  # 봇에게 사용자 ID로 보내면 앱 DM으로 간다
     with ThreadPoolExecutor(max_workers=len(names)) as pool:
