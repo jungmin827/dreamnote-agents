@@ -44,14 +44,16 @@ class Day:
     since: dt.datetime  # 직전 평일 00:00 KST. 아젠다의 "어제" 범위는 since ~ now
     label: str          # "11/13(금)"
     state_dir: Path
+    dry_run: bool = False  # True면 아젠다는 외부(노션 등)와 상태 파일에 쓰지 않는다
 
 
-def make_day(state_dir):
+def make_day(state_dir, dry_run=False):
     now = dt.datetime.now(KST)
     prev = now.date() - dt.timedelta(days=1)
     while prev.weekday() >= 5:  # 월요일이면 금요일부터
         prev -= dt.timedelta(days=1)
-    return Day(now, dt.datetime.combine(prev, dt.time(), KST), f"{now:%m/%d}({WEEKDAYS[now.weekday()]})", state_dir)
+    return Day(now, dt.datetime.combine(prev, dt.time(), KST), f"{now:%m/%d}({WEEKDAYS[now.weekday()]})",
+               state_dir, dry_run)
 
 
 def load_secrets():
@@ -128,7 +130,7 @@ def main():
     state_dir = Path(os.environ.get("BRIEFING_STATE_DIR")
                      or Path.home() / "Library/Application Support/dreamnote-agent")
     state_dir.mkdir(parents=True, exist_ok=True)
-    day = make_day(state_dir)
+    day = make_day(state_dir, args.dry_run)
     done = state_dir / f"done-{day.now:%Y-%m-%d}"
     auto = not args.agendas
     if auto and not args.dry_run:
