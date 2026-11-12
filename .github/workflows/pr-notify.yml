@@ -63,7 +63,7 @@ jobs:
           STATE_FILE: ${{ runner.temp }}/notified.json
           RISK_LOG: ${{ runner.temp }}/risk_log.json
           THREAD_FILE: ${{ runner.temp }}/threads.json
-          LOOKBACK_MINUTES: "4320"   # 금 19:00 → 월 10:00 공백(63시간)까지 덮도록 72시간
+          LOOKBACK_MINUTES: "4320"   # 금 19:00 → 월 13:00 공백(66시간)까지 덮도록 72시간
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
           NOTION_TASK_DB: ${{ vars.NOTION_TASK_DB }}
           FORCE_PR: ${{ github.event.inputs.force_pr }}
