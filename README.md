@@ -102,7 +102,10 @@ ops/set-secret.sh                 # 토큰을 키체인(dreamnote-agent)에 저�
 - 토큰: `ANTHROPIC_API_KEY`, `SLACK_BOT_TOKEN`, `NOTION_TOKEN`을 키체인에 둔다.
   터미널 앱에서 `ops/set-secret.sh 이름` 실행 후 붙여넣기 (화면 표시 없음). 토큰을 명령어 인자로 넘기지 않는다.
 - 일감 스냅샷: `~/Library/Application Support/dreamnote-agent/tasks/날짜.json`. 다음 날 이 파일과 비교해 진척을 보고한다.
-  완료는 진행상태 `완료`만, `보류`는 오래 멈춤 점검에서 뺀다. 노션에는 쓰지 않는다.
+  완료는 진행상태 `완료`만, `보류`는 오래 멈춤 점검에서 뺀다.
+- 진행율 자동 반영 (노션에 쓰는 유일한 동작): Claude가 계획 체크박스·작업 보고·PR을 보고 판단하고, 코드가 안전장치를 강제한다.
+  작업 보고 체크박스는 계획에서 제외 / 전날 이후 사람이 고친 진행율은 건너뜀 / 올리기만, 최대 90% / 진행상태 변경 안 함 /
+  완료·보류 제외 / 봇 편집은 사람 편집으로 치지 않음. `NOTION_PROGRESS_APPLY=0`이면 제안만 브리핑에 보여준다.
 - 하루 한 번만 보내고(`done-날짜`), 맥이 늦게 깨어 12시를 넘기면 그날은 건너뛴다.
 - 수동 실행: `python3 scripts/briefing.py news` (지정한 아젠다만 바로 게시), `--dry-run`으로 미리보기, `--check`로 연결 점검.
 - 로그: `~/Library/Logs/dreamnote-agent/briefing.log` · 해제: `launchctl bootout gui/$(id -u)/com.dreamnote.briefing`
