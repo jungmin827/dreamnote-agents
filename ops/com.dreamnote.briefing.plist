@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- 평일 09:44에 아침 브리핑을 만들기 시작해 09:50에 Slack DM으로 게시한다 (게시 시각은 briefing.py POST_AT).
+     설치: cp 이 파일 ~/Library/LaunchAgents/ && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.dreamnote.briefing.plist -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.dreamnote.briefing</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/bin/python3</string>
+    <string>/Users/jungmin/DreamnoteAgent/scripts/briefing.py</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <!-- launchd 기본 PATH에는 gh(/opt/homebrew/bin)가 없다 -->
+    <key>PATH</key>
+    <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>StartCalendarInterval</key>
+  <array>
+    <dict><key>Weekday</key><integer>1</integer><key>Hour</key><integer>9</integer><key>Minute</key><integer>44</integer></dict>
+    <dict><key>Weekday</key><integer>2</integer><key>Hour</key><integer>9</integer><key>Minute</key><integer>44</integer></dict>
+    <dict><key>Weekday</key><integer>3</integer><key>Hour</key><integer>9</integer><key>Minute</key><integer>44</integer></dict>
+    <dict><key>Weekday</key><integer>4</integer><key>Hour</key><integer>9</integer><key>Minute</key><integer>44</integer></dict>
+    <dict><key>Weekday</key><integer>5</integer><key>Hour</key><integer>9</integer><key>Minute</key><integer>44</integer></dict>
+  </array>
+  <key>StandardOutPath</key>
+  <string>/Users/jungmin/Library/Logs/dreamnote-agent/briefing.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/jungmin/Library/Logs/dreamnote-agent/briefing.log</string>
+</dict>
+</plist>

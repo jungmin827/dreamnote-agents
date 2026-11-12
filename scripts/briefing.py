@@ -2,7 +2,7 @@
 """평일 아침 브리핑: 아젠다(scripts/agendas/)마다 Claude로 보고를 만들어 Slack DM으로 보낸다.
 
 사용법
-  briefing.py                  전체 아젠다 실행 → DM 게시 (평일 하루 한 번, CUTOFF_HOUR 이후엔 건너뜀)
+  briefing.py                  전체 아젠다 실행 → POST_AT에 DM 게시 (평일 하루 한 번, CUTOFF_HOUR 이후엔 건너뜀)
   briefing.py news servers     지정한 아젠다만 바로 실행 (요일·시각·중복 확인 없음)
   briefing.py --dry-run ...    게시하지 않고 메시지를 출력
   briefing.py --check          토큰(키체인)·Slack·Notion·SSH 연결 확인
@@ -20,6 +20,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import traceback
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -33,6 +34,7 @@ KST = dt.timezone(dt.timedelta(hours=9))
 SECRETS = ("ANTHROPIC_API_KEY", "SLACK_BOT_TOKEN", "NOTION_TOKEN")
 KEYCHAIN_SERVICE = "dreamnote-agent"
 CUTOFF_HOUR = 12  # 맥이 잠자기 등으로 늦게 깨어나 이 시각을 넘기면 그날 자동 브리핑은 건너뛴다
+POST_AT = dt.time(9, 50)  # 자동 실행은 미리(launchd 09:44) 만들어 두고 이 시각에 게시한다
 WEEKDAYS = "월화수목금토일"
 
 
@@ -129,6 +131,11 @@ def main():
     os.environ.setdefault("SLACK_CHANNEL_ID", user)  # 봇에게 사용자 ID로 보내면 앱 DM으로 간다
     with ThreadPoolExecutor(max_workers=len(names)) as pool:
         results = list(pool.map(lambda n: run_agenda(n, day), names))
+
+    post_at = dt.datetime.combine(day.now.date(), POST_AT, KST)
+    wait = (post_at - dt.datetime.now(KST)).total_seconds()
+    if auto and not args.dry_run and wait > 0:
+        time.sleep(wait)
 
     failed = 0
     for module, messages, error in results:  # 아젠다 순서대로 게시
