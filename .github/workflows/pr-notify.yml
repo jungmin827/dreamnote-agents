@@ -1,9 +1,8 @@
 name: PR Notify
 
 on:
-  schedule:
-    - cron: "*/20 1-9 * * 1-5"    # 평일 10:00~18:40 KST, 20분 간격
-    - cron: "0 10 * * 1-5"        # 평일 19:00 KST 마지막 실행
+  # Actions 스케줄은 몇 시간씩 밀리거나 건너뛰어서 쓰지 않는다.
+  # 맥 launchd(ops/com.dreamnote.pr-notify-trigger.plist)가 평일 13:00~19:00 KST 30분 간격으로 이 워크플로를 실행한다.
   workflow_dispatch:
     inputs:
       force_pr:

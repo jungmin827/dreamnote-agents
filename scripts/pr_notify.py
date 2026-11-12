@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """내 PR에 리뷰어가 지정되면 PR을 요약해 리뷰어를 멘션하며 Slack에 게시한다.
 
-Actions 스케줄(평일 20분 간격)로 실행되어 LOOKBACK_MINUTES 안에 생긴 리뷰 요청만 처리하고,
+맥 launchd가 평일 13:00~19:00 KST 30분 간격으로 실행 요청하며(ops/), LOOKBACK_MINUTES 안에 생긴 리뷰 요청만 처리하고,
 이미 알린 요청은 STATE_FILE에 기록해 중복 게시를 막는다.
 알림 메시지 위치는 THREAD_FILE에 남겨 두고, 그 PR이 머지·종료되면 같은 스레드에 작성자를 멘션해 알린다.
 위험도는 섀도 모드로만 판정한다: 메시지에 표시하고 RISK_LOG에 기록할 뿐 승인·병합은 하지 않는다.
